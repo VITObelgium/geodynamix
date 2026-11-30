@@ -4,7 +4,7 @@ platforms = ["linux-64", "osx-64", "win-64"]
 preview = ["pixi-build"]
 
 [workspace.build-variants]
-python = ["3.12.*", "3.13.*", "3.14.*"]
+python = ["3.12.*", "3.13.*", "3.14.*", "3.15.*"]
 
 [dev]
 # make sure the build dependencies of eif are available in all envs
@@ -12,7 +12,7 @@ geodynamix = { path = "." }
 
 [package]
 name = "geodynamix"
-version = "0.14.6"
+version = "0.14.7"
 
 [package.build]
 backend = { name = "pixi-build-cmake", version = "*", channels = ["https://prefix.dev/conda-forge"] }
