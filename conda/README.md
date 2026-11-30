@@ -1,7 +1,8 @@
 # Conda packages
 
-The [Conda build workflow](../.github/workflows/conda-build.yml) builds Linux
-and Windows packages with Pixi. Branch pushes build without publishing.
+The [Conda build workflow](../.github/workflows/conda-build.yml) builds Linux,
+Windows, and Apple Silicon macOS (`osx-arm64`) packages with Pixi. Branch
+pushes build without publishing.
 Pushing a `vX.Y.Z` tag publishes each successful build directly to
 [`VITO-RMA/conda-channel`](https://github.com/VITO-RMA/conda-channel) on `main`,
 the same channel used by `infra-rs`.

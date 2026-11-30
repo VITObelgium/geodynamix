@@ -31,7 +31,7 @@ def update_channel(packages, channel, version):
         if (
             metadata["name"] != "geodynamix"
             or metadata["version"] != version
-            or metadata["subdir"] not in ("linux-64", "win-64")
+            or metadata["subdir"] not in ("linux-64", "win-64", "osx-arm64")
         ):
             raise ValueError(f"Unexpected package for release v{version}: {package}: {metadata}")
         destination = channel / metadata["subdir"] / package.name
