@@ -68,6 +68,10 @@ pybind11 = ">=3.0.1,<4"
 libgdal = ">=3.12.1,<4"
 eigen = ">=3.4.0,<4"
 
+[package.host-dependencies."if(osx)"]
+# infra falls back to date when libc++ lacks the C++20 chrono APIs it probes.
+howardhinnant_date = ">=3.0.5,<4"
+
 [package.run-dependencies]
 libgdal = ">=3.12.1,<4"
 numpy = ">=2.4.1,<3"
