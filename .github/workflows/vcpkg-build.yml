@@ -6,6 +6,13 @@ jobs:
     build:
         name: ${{ matrix.cfg.os }}
         runs-on: ${{ matrix.cfg.os }}
+        permissions:
+            contents: read
+            packages: write
+        env:
+            VCPKG_ROOT: ${{ github.workspace }}/build/vcpkg
+            FEED_URL: https://nuget.pkg.github.com/VITObelgium/index.json
+            VCPKG_BINARY_SOURCES: "clear;nuget,https://nuget.pkg.github.com/VITObelgium/index.json,readwrite"
         strategy:
             fail-fast: false
             matrix:
@@ -41,24 +48,22 @@ jobs:
             - name: Install osx dependencies
               if: ${{ matrix.cfg.os == 'macos-latest' }}
               run: brew install nasm ninja
-            - name: Cache vcpkg binary
-              id: cache-vcpkg-bin
-              uses: actions/cache@v5
-              with:
-                  path: |
-                      deps/vcpkg/vcpkg
-                      deps/vcpkg/vcpkg.exe
-                  key: ${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
-            - name: Cache vcpkg packages
-              id: cache-vcpkg
-              uses: actions/cache@v5
-              with:
-                  path: |
-                      ~/.cache/vcpkg
-                      ~/AppData/Local/vcpkg/archives
-                  key: ${{ runner.os }}-${{ matrix.cfg.triplet }}-${{ hashFiles('vcpkg.json', '.git/modules/deps/vcpkg/shallow') }}
             - name: Bootstrap vcpkg
               run: just bootstrap_vcpkg
+            - name: Add NuGet sources
+              shell: pwsh
+              env:
+                  VCPKG_PAT_TOKEN: ${{ secrets.VCPKG_PAT_TOKEN }}
+              run: |
+                  $PSNativeCommandUseErrorActionPreference = $true
+                  $nuget = & "$env:VCPKG_ROOT/vcpkg.exe" fetch nuget | Select-Object -Last 1
+                  & $nuget sources add `
+                    -Source $env:FEED_URL `
+                    -StorePasswordInClearText `
+                    -Name GitHubPackages `
+                    -UserName VITObelgium `
+                    -Password $env:VCPKG_PAT_TOKEN
+                  & $nuget setapikey $env:VCPKG_PAT_TOKEN -Source $env:FEED_URL
             - name: Bootstrap the ports
               run: just bootstrap ${{ matrix.cfg.triplet }}
             - name: Configure with setup-python

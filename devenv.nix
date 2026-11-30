@@ -66,7 +66,7 @@ let
       clang-tools
       neocmakelsp
     ])
-    ++ lib.optionals pkgs.stdenv.isLinux [ pkgs.glib ]
+    ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.glib ]
     ++ lib.optionals (pkgs.stdenv.hostPlatform.system != "aarch64-darwin") [ pkgs.gdb ];
 
   localPackages = commonPackages ++ [ staticProjectDependencies ];
@@ -87,7 +87,7 @@ in
     GDX_STATIC_C_COMPILER = "${staticCC}/bin/${staticTargetPrefix}cc";
     GDX_STATIC_CXX_COMPILER = "${staticCC}/bin/${staticTargetPrefix}c++";
   }
-  // lib.optionalAttrs pkgs.stdenv.isLinux {
+  // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
     LOCALE_ARCHIVE = "${pkgs.glibcLocales}/lib/locale/locale-archive";
   };
 
