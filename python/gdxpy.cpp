@@ -116,16 +116,8 @@ PYBIND11_MODULE(geodynamix, mod)
         .def_readwrite("yll", &gdx::RasterMetadata::yll)
         .def_readwrite("nodata", &gdx::RasterMetadata::nodata)
         .def_readwrite("projection", &gdx::RasterMetadata::projection)
-        .def(
-            "coord_to_array_index", [](const gdx::RasterMetadata& meta, double x, double y) {
-                return py::make_tuple(meta.convert_y_to_row(y), meta.convert_x_to_col(x));
-            },
-            py::arg("x"), py::arg("y"), "Return the (row, col) tuple of the cell that contains the (x, y) coordinate")
-        .def(
-            "array_index_to_coord", [](const gdx::RasterMetadata& meta, int row, int col) {
-                return py::make_tuple(meta.convert_col_centre_to_x(col), meta.convert_row_centre_to_y(row));
-            },
-            py::arg("row"), py::arg("col"), "Converts the center of the cell at (row, col) to a (x, y) tuple");
+        .def("coord_to_array_index", [](const gdx::RasterMetadata& meta, double x, double y) { return py::make_tuple(meta.convert_y_to_row(y), meta.convert_x_to_col(x)); }, py::arg("x"), py::arg("y"), "Return the (row, col) tuple of the cell that contains the (x, y) coordinate")
+        .def("array_index_to_coord", [](const gdx::RasterMetadata& meta, int row, int col) { return py::make_tuple(meta.convert_col_centre_to_x(col), meta.convert_row_centre_to_y(row)); }, py::arg("row"), py::arg("col"), "Converts the center of the cell at (row, col) to a (x, y) tuple");
 
     py::class_<gdx::RasterStats<512>>(mod, "raster_statistics", "Raster statistics data structure.")
         .def(py::init<>())
@@ -154,7 +146,12 @@ PYBIND11_MODULE(geodynamix, mod)
         .def(py::init([](int32_t rows, int32_t cols, py::object dataType, double assignValue) {
                  return Raster(rows, cols, dtypeToRasterType(py::dtype::from_args(dataType)), assignValue);
              }),
-             py::arg("rows"), py::arg("cols"), py::arg("dtype") = py::dtype::of<float>(), py::arg("fill"))
+             py::arg("rows"), py::arg("cols"), py::arg("dtype"), py::arg("fill"))
+        // Keep fill required when dtype is omitted, without an invalid Python signature.
+        .def(py::init([](int32_t rows, int32_t cols, double fill) {
+                 return Raster(rows, cols, typeid(float), fill);
+             }),
+             py::arg("rows"), py::arg("cols"), py::kw_only(), py::arg("fill"))
         .def(py::init([](const RasterMetadata& meta, py::object dataType) {
                  return Raster(meta, dtypeToRasterType(py::dtype::from_args(dataType)));
              }),
@@ -162,7 +159,11 @@ PYBIND11_MODULE(geodynamix, mod)
         .def(py::init([](const RasterMetadata& meta, py::object dataType, double assignValue) {
                  return Raster(meta, dtypeToRasterType(py::dtype::from_args(dataType)), assignValue);
              }),
-             py::arg("metadata"), py::arg("dtype") = py::dtype::of<float>(), py::arg("fill"))
+             py::arg("metadata"), py::arg("dtype"), py::arg("fill"))
+        .def(py::init([](const RasterMetadata& meta, double fill) {
+                 return Raster(meta, typeid(float), fill);
+             }),
+             py::arg("metadata"), py::kw_only(), py::arg("fill"))
         .def("__repr__", &rasterRepresentation)
         .def("_repr_html_", [](py::object instance) {
             // use the representation of the foilum map
@@ -174,11 +175,7 @@ PYBIND11_MODULE(geodynamix, mod)
         .def("set_value", &Raster::setValue, "row"_a, "col"_a, "value"_a, "Assigns the value to the raster cell at [row][col]")
         .def_property_readonly("metadata", &Raster::metadata, py::return_value_policy::reference_internal)
         .def_property_readonly("dtype", [](const Raster& ras) { return rasterTypeToDtype(ras.type()); })
-        .def_property_readonly(
-            "array", [](Raster& raster) {
-                return rasterNumpyMaskedArray(raster);
-            },
-            py::return_value_policy::reference_internal)
+        .def_property_readonly("array", [](Raster& raster) { return rasterNumpyMaskedArray(raster); }, py::return_value_policy::reference_internal)
 
         .def(py::self + py::self)
         .def(py::self + int32_t())
@@ -219,28 +216,19 @@ PYBIND11_MODULE(geodynamix, mod)
         .def(-py::self)
         .def(~py::self)
         .def("__bool__", &Raster::operator bool)
-        .def("__copy__", [](const Raster& ras) {
-            return ras.copy();
-        })
+        .def("__copy__", [](const Raster& ras) { return ras.copy(); })
         .def("__deepcopy__", [](const Raster& ras, py::dict /*dict*/) {
             // we do not need to update the dict as a raster does not own other python objects
             // so we will never encounter a recursive copy
-            return ras.copy();
-        })
-        .def(
-            "astype", [](const Raster& raster, py::object type) {
-                return castRaster(raster, type);
-            },
-            "Returns a copy of the raster with the requested type.\n"
-            "Notice:\n"
-            "In case of a floating point raster with NaN nodata\n"
-            "When casting to an unsigned value the nodata value becomes the largest positive number\n"
-            "When casting to a signed value the nodata value becomes the largest negative number.")
+            return ras.copy(); })
+        .def("astype", [](const Raster& raster, py::object type) { return castRaster(raster, type); }, "Returns a copy of the raster with the requested type.\n"
+                                                                                                       "Notice:\n"
+                                                                                                       "In case of a floating point raster with NaN nodata\n"
+                                                                                                       "When casting to an unsigned value the nodata value becomes the largest positive number\n"
+                                                                                                       "When casting to a signed value the nodata value becomes the largest negative number.")
         .def("fill", &Raster::fill, "Assign the specified value to the entire raster.")
-        .def(
-            "fill_random", [](Raster& raster, double minValue, double maxValue) -> Raster& { return pyalgo::randomFill(raster, minValue, maxValue); }, "min_value"_a = 0.0, "max_value"_a = 1.0, "Fill the raster with random data in the range [min_value, max_value]")
-        .def(
-            "replace_nodata", [](Raster& raster, double value) -> Raster& { return pyalgo::replaceNodataInPlace(raster, value); }, "value"_a, "Replaces the nodata values of the raster with the given value, after this operation there will be no nodata values");
+        .def("fill_random", [](Raster& raster, double minValue, double maxValue) -> Raster& { return pyalgo::randomFill(raster, minValue, maxValue); }, "min_value"_a = 0.0, "max_value"_a = 1.0, "Fill the raster with random data in the range [min_value, max_value]")
+        .def("replace_nodata", [](Raster& raster, double value) -> Raster& { return pyalgo::replaceNodataInPlace(raster, value); }, "value"_a, "Replaces the nodata values of the raster with the given value, after this operation there will be no nodata values");
 
     // Free functions
 

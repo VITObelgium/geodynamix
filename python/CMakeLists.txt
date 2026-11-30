@@ -83,4 +83,25 @@ install(TARGETS gdxpy
     RUNTIME DESTINATION ${PYTHON_SITE_PACKAGES}
 )
 
+option(GDX_GENERATE_PYTHON_STUBS "Generate and install Python type stubs" OFF)
+if(GDX_GENERATE_PYTHON_STUBS)
+    set(stub_output_dir "${CMAKE_CURRENT_BINARY_DIR}/stubs/$<CONFIG>")
+    set(stub_dir "${stub_output_dir}/geodynamix-stubs")
+    set(stub_script "${CMAKE_CURRENT_SOURCE_DIR}/generate_stubs.py")
+    add_custom_command(
+        OUTPUT "${stub_dir}/__init__.pyi" "${stub_dir}/cm.pyi" "${stub_dir}/io.pyi"
+        COMMAND "${CMAKE_COMMAND}" -E rm -rf "${stub_dir}"
+        COMMAND "${Python3_EXECUTABLE}" -I "${stub_script}"
+            "$<TARGET_FILE_DIR:gdxpy>" "${stub_output_dir}"
+        DEPENDS gdxpy "${stub_script}"
+        VERBATIM
+    )
+    add_custom_target(gdxpy_stubs ALL
+        DEPENDS "${stub_dir}/__init__.pyi" "${stub_dir}/cm.pyi" "${stub_dir}/io.pyi"
+    )
+    install(DIRECTORY "${stub_dir}" DESTINATION "${PYTHON_SITE_PACKAGES}"
+        FILES_MATCHING PATTERN "*.pyi"
+    )
+endif()
+
 add_subdirectory(test)

@@ -68,6 +68,13 @@ class TestGdx(unittest.TestCase):
         self.assertEqual(4, ras.metadata.cols)
         self.assertTrue(np.all(ras.array == 4))
 
+    def test_raster_creation_with_fill_and_default_dtype(self):
+        meta = gdx.raster_metadata(rows=3, cols=4)
+        for ras in (gdx.raster(3, 4, fill=4), gdx.raster(meta, fill=4)):
+            self.assertEqual(np.dtype("float32"), ras.dtype)
+            self.assertEqual((3, 4), ras.array.shape)
+            self.assertTrue(np.all(ras.array == 4))
+
     def test_raster_creation_with_dtype(self):
         ras = gdx.raster(rows=3, cols=4, dtype=int)
         self.assertEqual(np.dtype("int32"), ras.dtype)
