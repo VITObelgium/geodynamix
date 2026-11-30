@@ -36,7 +36,7 @@
     "vcpkg-configuration": {
         "default-registry": {
             "kind": "git",
-            "baseline": "386d7c478221b7ee0c97bfe6ea61dcf65121d564",
+            "baseline": "9e593bb18ea69cc5095e012465dcd675a822ed0d",
             "repository": "https://github.com/microsoft/vcpkg"
         },
         "overlay-ports": ["./deps/infra/vcpkg_overlay/ports"],
