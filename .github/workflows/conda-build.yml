@@ -1,13 +1,20 @@
 name: Conda build
-on: [push]
+on:
+    push:
+        branches:
+            - "**"
+        tags:
+            - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+    contents: read
 
 jobs:
     build:
         name: ${{ matrix.os }}
         runs-on: ${{ matrix.os }}
         env:
-            GIT_HASH: ${{ github.sha }}
-            GDX_VERSION: 0.14.4
+            GIT_COMMIT_HASH: ${{ github.sha }}
         strategy:
             fail-fast: false
             matrix:
@@ -20,6 +27,44 @@ jobs:
             - uses: prefix-dev/setup-pixi@v0.9.4
               with:
                   frozen: true
-            - uses: extractions/setup-just@v4
             - name: Build conda package
-              run: just pixi_build
+              run: pixi build --output-dir=./build/conda
+
+            - name: Checkout conda channel
+              if: github.ref_type == 'tag'
+              uses: actions/checkout@v6
+              with:
+                  repository: VITO-RMA/conda-channel
+                  ref: main
+                  path: conda/channel
+                  token: ${{ secrets.CONDA_CHANNEL_TOKEN }}
+
+            - name: Publish packages to conda channel
+              if: github.ref_type == 'tag'
+              shell: bash
+              env:
+                  RELEASE_TAG: ${{ github.ref_name }}
+              run: |
+                  git -C conda/channel config user.name 'github-actions[bot]'
+                  git -C conda/channel config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                  for attempt in 1 2 3 4 5; do
+                    # Reindex the latest tip if another publisher wins the push race.
+                    git -C conda/channel fetch origin main
+                    git -C conda/channel reset --hard FETCH_HEAD
+                    pixi exec --channel https://prefix.dev/conda-forge --spec 'conda-index >=0.13,<0.14' --spec conda-package-streaming -- \
+                      python conda/update_channel.py build/conda conda/channel "${RELEASE_TAG#v}"
+                    git -C conda/channel add --all
+                    if git -C conda/channel diff --cached --quiet; then
+                      echo 'Channel is already up to date'
+                      exit 0
+                    fi
+                    git -C conda/channel commit -m "Publish geodynamix $RELEASE_TAG"
+                    if git -C conda/channel push origin HEAD:main; then
+                      exit 0
+                    fi
+                    if [ "$attempt" -lt 5 ]; then
+                      sleep "$((attempt * 2))"
+                    fi
+                  done
+                  echo '::error::Failed to publish conda packages after five attempts'
+                  exit 1
